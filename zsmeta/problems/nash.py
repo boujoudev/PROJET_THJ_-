@@ -1,8 +1,8 @@
-"""Mixed-strategy Nash equilibrium as a continuous optimization problem."""
+"""Mixed-strategy Nash equilibrium of a bimatrix game as a minimisation problem for the genetic algorithm.
+genome = (logits of the row player, logits of the column player) -> softmax;  fitness = exploitability (0 <=> Nash).
+Operators: the six real-coded operators of the continuous family + the damped BEST-RESPONSE step (game-specific)."""
 from __future__ import annotations
-
 import numpy as np
-
 from .base import Problem, Operator
 from .continuous import _blx, _sbx, _de_rand1, _de_ctb1, _gauss
 
@@ -24,14 +24,9 @@ class BimatrixNashProblem(Problem):
         self.lo, self.hi, self.span = -20.0, 20.0, 6.0
         self.scale = float(max(np.ptp(self.A), np.ptp(self.B))) or 1.0
         self.target = 1e-3
-        ops = [
-            Operator("BLX-0.5", "crossover", _blx),
-            Operator("SBX", "crossover", _sbx),
-            Operator("DE/rand/1", "de", _de_rand1),
-            Operator("DE/current-to-best/1", "de", _de_ctb1),
-            Operator("Gauss-large", "mutation", _gauss(0.10, 0.10)),
-            Operator("Gauss-small", "mutation", _gauss(0.005, 0.10)),
-        ]
+        ops = [Operator("BLX-0.5", "crossover", _blx), Operator("SBX", "crossover", _sbx),
+               Operator("DE/rand/1", "de", _de_rand1), Operator("DE/current-to-best/1", "de", _de_ctb1),
+               Operator("Gauss-large", "mutation", _gauss(0.10, 0.10)), Operator("Gauss-small", "mutation", _gauss(0.005, 0.10))]
         if with_br:
             ops.append(Operator("Best-response step", "mutation", _br_step))
         self.operators = ops
@@ -47,7 +42,7 @@ class BimatrixNashProblem(Problem):
         return np.clip(children, self.lo, self.hi)
 
     def action_values(self, p, q):
-        return q @ self.A.T, p @ self.B
+        return q @ self.A.T, p @ self.B                       # (pop, m) and (pop, n)
 
     def evaluate(self, pop):
         p, q = self.decode(pop)
@@ -67,11 +62,6 @@ def _br_step(P, pop, fit, a, b, rng):
     p, q = P.decode(x)
     va, vb = P.action_values(p, q)
     alpha = _step_sizes(len(a), rng)
-    bp = np.zeros_like(p)
-    bp[np.arange(len(a)), va.argmax(1)] = 1.0
-    bq = np.zeros_like(q)
-    bq[np.arange(len(a)), vb.argmax(1)] = 1.0
-    return np.hstack([
-        np.log((1 - alpha) * p + alpha * bp + 1e-12),
-        np.log((1 - alpha) * q + alpha * bq + 1e-12),
-    ])
+    bp = np.zeros_like(p); bp[np.arange(len(a)), va.argmax(1)] = 1.0
+    bq = np.zeros_like(q); bq[np.arange(len(a)), vb.argmax(1)] = 1.0
+    return np.hstack([np.log((1 - alpha) * p + alpha * bp + 1e-12), np.log((1 - alpha) * q + alpha * bq + 1e-12)])

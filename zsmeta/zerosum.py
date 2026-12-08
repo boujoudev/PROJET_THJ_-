@@ -108,24 +108,11 @@ class MinimaxWindows:
 
     def _solve(self):
         A = np.stack(self.cols, axis=1)                                     # (K, W) payoffs of the optimizer
-        from scipy.optimize import linprog
-        K, W = A.shape
-        result = linprog(
-            np.r_[np.zeros(K), -1.0],
-            A_ub=np.c_[-A.T, np.ones(W)],
-            b_ub=np.zeros(W),
-            A_eq=np.r_[np.ones(K), 0.0][None, :],
-            b_eq=np.array([1.0]),
-            bounds=[(0.0, None)] * K + [(None, None)],
-            method="highs",
-        )
-        if not result.success:
-            return np.full(K, 1.0 / K)
-        x = result.x[:K]
-        x /= x.sum()
-        self.value = float((x @ A).min())
-        y = np.full(W, 1.0 / W)
-        self.gap = float((A @ y).max() - self.value)
+        shift = 1.0 - A.min()
+        P, Q = A + shift, (A.max() + shift + 1.0) - A - shift               # zero-sum bimatrix game (A, -A) made positive
+        x, y, _ = lemke_howson(P, Q)
+        self.value = float((x @ A).min())                                   # game value = worst-window payoff of x*
+        self.gap = float((A @ y).max() - self.value)                        # minimax gap (0 at equilibrium)
         return x
 
     def update(self, g, counts):

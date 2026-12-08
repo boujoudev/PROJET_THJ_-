@@ -1,0 +1,5 @@
+numpy>=1.24          # noyau zsmeta/ (seule dépendance de l'algorithme)
+scipy>=1.10          # expériences : Wilcoxon / Friedman / Kruskal-Wallis / Mann-Whitney
+matplotlib>=3.7      # expériences : figures
+pytest>=7.0          # développement : tests
+streamlit>=1.30      # démo interactive
